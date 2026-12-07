@@ -1,0 +1,118 @@
+{
+  "Men": {
+    "idle": {
+      "lastFrame": 250,
+      "events": []
+    },
+    "forward": {
+      "lastFrame": 37,
+      "events": [
+        {
+          "phase": 0.3243243,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.8243243,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "backward": {
+      "lastFrame": 37,
+      "events": [
+        {
+          "phase": 0.3243243,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.8243243,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "left": {
+      "lastFrame": 28,
+      "events": [
+        {
+          "phase": 0.46428567,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.9642857,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "right": {
+      "lastFrame": 28,
+      "events": [
+        {
+          "phase": 0.46428567,
+          "side": "RIGHT"
+        },
+        {
+          "phase": 0.9642857,
+          "side": "LEFT"
+        }
+      ]
+    }
+  },
+  "Women": {
+    "idle": {
+      "lastFrame": 250,
+      "events": []
+    },
+    "forward": {
+      "lastFrame": 37,
+      "events": [
+        {
+          "phase": 0.3243243,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.8243243,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "backward": {
+      "lastFrame": 37,
+      "events": [
+        {
+          "phase": 0.3243243,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.8243243,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "left": {
+      "lastFrame": 28,
+      "events": [
+        {
+          "phase": 0.46428567,
+          "side": "LEFT"
+        },
+        {
+          "phase": 0.9642857,
+          "side": "RIGHT"
+        }
+      ]
+    },
+    "right": {
+      "lastFrame": 28,
+      "events": [
+        {
+          "phase": 0.46428567,
+          "side": "RIGHT"
+        },
+        {
+          "phase": 0.9642857,
+          "side": "LEFT"
+        }
+      ]
+    }
+  }
+}
