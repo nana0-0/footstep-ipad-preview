@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Footstep Lab · iPad Preview</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
@@ -10,26 +10,40 @@
 <script type="module" src="./app.js"></script>
 </head>
 <body>
-<header><a class="brand" href="./">◈ <span>FOOTSTEP LAB</span></a><div class="header-connection"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduinoに接続" aria-pressed="false">未接続</button></div></header>
-<main>
+<main class="game-screen" aria-label="歩行ゲーム画面">
 <section class="scene-panel" aria-label="3D歩行プレビュー">
 <div id="viewport"></div>
-<div class="scene-tools"><button id="resetView" type="button">視点を戻す</button></div>
 <div id="loading" role="status">キャラクターを読み込み中…</div>
-<div class="feet"><div id="leftFoot"><span>LEFT</span><strong>左足</strong></div><div id="rightFoot"><span>RIGHT</span><strong>右足</strong></div></div>
 </section>
-<aside>
-<section class="card connection-card" aria-label="コントローラーの接続状態">
-<h2>コントローラー</h2><span id="controllerStatus" class="controller-status" role="status" title="接続後にコントローラーのボタンを一度押すと検出します">未接続</span>
-</section>
-<section class="card"><div class="card-title"><h2 id="characterHeading">キャラクター</h2></div>
-<select id="character" aria-labelledby="characterHeading" disabled><option value="Men">男性モデル</option><option value="Women">女性モデル</option></select>
-</section>
-<section class="card"><div class="card-title"><h2>自動操作モード</h2></div>
-<button id="walk" class="primary auto-walk" aria-pressed="false" disabled>歩行を開始</button>
-</section>
-</aside>
+<div class="hud-top">
+<div class="hud-chip controller-chip" aria-label="コントローラーの接続状態" title="接続後にコントローラーのボタンを一度押すと検出します">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10c2 0 3 2 3.5 4l1 5c.5 3-2 4-4 2l-2-2h-7l-2 2c-2 2-4.5 1-4-2l1-5C4 9 5 7 7 7Z"/><path d="M7 10v5m-2.5-2.5h5M16 11h.01M18 14h.01"/></svg>
+<span id="controllerStatus" class="controller-status" role="status">未接続</span>
+</div>
+<div class="hud-top-right">
+<div class="hud-chip arduino-chip"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduinoに接続" aria-pressed="false">未接続</button></div>
+<button id="openCharacter" class="hud-chip character-button" type="button" aria-label="キャラクターを切り替える" aria-haspopup="dialog">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span id="characterName">男性モデル</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+</button>
+</div>
+</div>
+<div class="hud-bottom">
+<div class="feet" aria-label="左右の接地表示">
+<div id="leftFoot" class="foot-chip"><span class="foot-light" aria-hidden="true"></span><span>左足</span></div>
+<div id="rightFoot" class="foot-chip"><span class="foot-light" aria-hidden="true"></span><span>右足</span></div>
+</div>
+<button id="walk" class="auto-walk" aria-pressed="false" disabled>歩行を開始</button>
+<button id="resetView" class="hud-chip reset-view" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 5v5h5"/><circle cx="12" cy="12" r="2"/></svg><span>視点を戻す</span></button>
+</div>
 </main>
+<dialog id="characterDialog" class="character-dialog">
+<form method="dialog">
+<div class="dialog-heading"><h2>キャラクター</h2><button type="submit" class="close-button" aria-label="キャラクター選択を閉じる">×</button></div>
+<label for="character">使用するキャラクター</label>
+<select id="character" disabled><option value="Men">男性モデル</option><option value="Women">女性モデル</option></select>
+<button type="submit" class="primary return-button">ゲームに戻る</button>
+</form>
+</dialog>
 <dialog id="connectionDialog">
 <form id="connectionForm">
 <h2>Arduino接続設定</h2>

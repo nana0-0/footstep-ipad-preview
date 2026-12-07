@@ -8,7 +8,7 @@ import { prepareTurnClip } from './locomotion.js';
 import { orbitOffset } from './camera-orbit.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','walk','connect','leftFoot','rightFoot','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
+const ui = Object.fromEntries(['viewport','loading','character','walk','connect','leftFoot','rightFoot','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView','characterDialog','openCharacter','characterName'].map(id => [id, $(id)]));
 function updatePlayButton() {
   const automatic = running && inputOwner === 'auto';
   ui.walk.textContent = automatic ? '歩行を停止' : '歩行を開始';
@@ -170,6 +170,7 @@ async function loadCharacter(sex) {
     }
     character = nextCharacter;
     currentSex = sex;
+    ui.characterName.textContent = sex === 'Men' ? '男性モデル' : '女性モデル';
     mixer = nextMixer;
     actions = nextActions;
     activeAction = null;
@@ -192,6 +193,11 @@ async function loadCharacter(sex) {
   }
 }
 ui.character.addEventListener('change', () => loadCharacter(ui.character.value));
+ui.openCharacter.addEventListener('click',()=>{
+  stop();
+  ui.characterDialog.showModal();
+});
+ui.characterDialog.addEventListener('close',()=>gamepadInput.suspend());
 ui.walk.addEventListener('click', () => {
   if(running && inputOwner === 'auto') stop();
   else {gamepadInput.suspend();start('forward','auto');}
@@ -199,6 +205,7 @@ ui.walk.addEventListener('click', () => {
 ui.resetView.addEventListener('click',resetCamera);
 const keyboardMotions = {w:'forward', s:'backward', a:'left', d:'right'};
 window.addEventListener('keydown', event => {
+  if(ui.characterDialog.open || ui.connectionDialog.open) return;
   if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.toLowerCase();
   if(event.code === 'Space') {event.preventDefault(); stop();}
@@ -273,7 +280,7 @@ function frame(now) {
   previousFrame = now;
   // Suspend rather than replay contacts after background throttling or a long stall.
   if(dt > .2) stop();
-  gamepadInput.poll(ready && !loading && !document.hidden && document.hasFocus() && !ui.connectionDialog.open);
+  gamepadInput.poll(ready && !loading && !document.hidden && document.hasFocus() && !ui.connectionDialog.open && !ui.characterDialog.open);
   const delta = Math.min(dt,.05);
   const speed = playback.speed;
   oldPosition.copy(actor.position);
