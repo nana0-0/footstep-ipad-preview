@@ -8,8 +8,7 @@ import { prepareTurnClip } from './locomotion.js';
 import { orbitOffset } from './camera-orbit.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','walk','connect','motionLabel','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
-const labels = {idle:'待機',forward:'前進',backward:'後退',left:'左旋回',right:'右旋回'};
+const ui = Object.fromEntries(['viewport','loading','character','walk','connect','leftFoot','rightFoot','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
 function updatePlayButton() {
   const automatic = running && inputOwner === 'auto';
   ui.walk.textContent = automatic ? '歩行を停止' : '歩行を開始';
@@ -18,7 +17,7 @@ function updatePlayButton() {
 }
 const playback = {speed:1,phase:0};
 let manifest, character, mixer, actions = {}, activeAction, activeMotion = 'idle', walkTime = 0, running = false, ready = false, loading = false, currentSex = 'Men';
-const logs = [], counts = { LEFT:0, RIGHT:0 }, flashes = { LEFT:0, RIGHT:0 };
+const flashes = {LEFT:0,RIGHT:0};
 const keys = new Set();
 let gamepadInput, hapticLink, connectionProfile = null, inputOwner = null;
 let movement = {moveZ:0,turn:0,rate:1};
@@ -84,13 +83,7 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
 }).observe(ui.viewport);
 
-function log(event, delivery = '') {
-  const row = {timestamp:new Date().toISOString(), browserTimeMs:performance.now().toFixed(2), motion:activeMotion, event, delivery};
-  logs.push(row);
-  if (logs.length > 20000) logs.shift();
-
-}
-function send(payload) { return hapticLink?.send(payload) ? '送信要求' : 'デモ'; }
+function send(payload) { hapticLink?.send(payload); }
 function playAction(name) {
   const next = actions[name];
   if (activeAction === next) return;
@@ -108,8 +101,7 @@ function start(motion = 'forward', owner = 'auto') {
   running = true;
   walkTime = 0;
   playAction(motion);
-  if(!wasRunning) log('START', send('START'));
-  ui.motionLabel.textContent = labels[motion];
+  if(!wasRunning) send('START');
   updatePlayButton();
 }
 function stop(options = {}) {
@@ -121,25 +113,22 @@ function stop(options = {}) {
   }
   inputOwner = null;
   movement = {moveZ:0,turn:0,rate:1};
-  if(wasRunning) log('STOP', send('STOP'));
+  if(wasRunning) send('STOP');
   keys.clear();
   activeMotion = 'idle';
   walkTime = 0;
   if (ready) playAction('idle');
-  ui.motionLabel.textContent = labels.idle;
   updatePlayButton();
   ui.walk.disabled = !ready || loading;
 }
 function footContact(side) {
-  counts[side]++;
   flashes[side] = performance.now() + 160;
-  ui[side === 'LEFT' ? 'leftCount' : 'rightCount'].textContent = `${counts[side]} contacts`;
   const index = side === 'LEFT' ? 0 : 1;
   const bone = character.getObjectByName(side === 'LEFT' ? 'mixamorigLeftFoot' : 'mixamorigRightFoot');
   if (bone) bone.getWorldPosition(footprints[index].position);
   else footprints[index].position.copy(actor.position).add(new THREE.Vector3(index ? -.16:.16,0,0));
   footprints[index].position.y = .018;
-  log(side, send(side));
+  send(side);
 }
 function disposeModel(model) {
   model?.traverse(node => {
@@ -191,7 +180,6 @@ async function loadCharacter(sex) {
     ready = true;
     playAction('idle');
     ui.loading.hidden = true;
-    log('MODEL', sex);
   } catch(error) {
     if(nextCharacter && nextCharacter !== character) disposeModel(nextCharacter);
     ui.character.value = currentSex;
