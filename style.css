@@ -49,11 +49,11 @@ button.hud-chip:hover { border-color: #a0f3d877; background: #172c36eb; }
 .controller-chip svg { width: 25px; }
 .controller-status { white-space: nowrap; }
 .controller-status.is-connected { color: var(--mint); }
-.arduino-chip { gap: 10px; padding: 5px 6px 5px 14px; }
+.arduino-chip { gap: 10px; padding: 0 2px 0 14px; }
 .arduino-chip > span { font-size: 13px; color: #b3c1c9; }
 .connection-state {
-  min-height: 34px; min-width: 76px; border: 0; border-radius: 9px;
-  padding: 8px 12px; font-size: 13px; color: #b6c5cc; background: #ffffff09;
+  min-height: 44px; min-width: 78px; border: 0; border-radius: 9px;
+  padding: 8px 12px; font-size: 14px; color: #b6c5cc; background: #ffffff09;
 }
 .connection-state:hover { background: #ffffff15; }
 .connection-state.connected { background: #a0f3d81a; color: var(--mint); }
@@ -81,7 +81,7 @@ button.hud-chip:hover { border-color: #a0f3d877; background: #172c36eb; }
 }
 .auto-walk:hover { background: #c1ffe9; }
 .auto-walk[aria-pressed=true] { background: #142b32e8; color: var(--mint); border-color: #a0f3d899; backdrop-filter: blur(16px); }
-.reset-view { min-height: 42px; font-size: 13px; }
+.reset-view { min-height: 44px; font-size: 14px; }
 .reset-view svg { width: 18px; height: 18px; }
 dialog {
   width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto;
@@ -93,7 +93,7 @@ dialog::backdrop { background: #06111a70; backdrop-filter: blur(5px); -webkit-ba
 h2 { margin: 0 0 24px; font-size: 21px; font-weight: 600; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
 .dialog-heading h2 { margin: 0; }
-.close-button { width: 36px; height: 36px; border: 1px solid var(--edge); border-radius: 10px; color: #c6d5dc; background: #ffffff05; font-size: 23px; line-height: 1; }
+.close-button { width: 44px; height: 44px; border: 1px solid var(--edge); border-radius: 10px; color: #c6d5dc; background: #ffffff05; font-size: 23px; line-height: 1; }
 label { display: block; margin: 16px 0 8px; font-size: 14px; color: #bdcdd5; }
 input, select {
   width: 100%; min-height: 48px; min-width: 0; border: 1px solid #526774; border-radius: 11px;
@@ -114,8 +114,8 @@ select { cursor: pointer; }
   .hud-top, .hud-bottom { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); }
   .hud-top { top: max(16px, env(safe-area-inset-top)); }
   .hud-top-right { gap: 8px; flex-direction: column; align-items: flex-end; }
-  .hud-chip { min-height: 42px; padding: 9px 12px; font-size: 13px; border-radius: 11px; }
-  .arduino-chip { padding: 4px 5px 4px 12px; }
+  .hud-chip { min-height: 44px; padding: 9px 12px; font-size: 14px; border-radius: 11px; }
+  .arduino-chip { padding: 0 2px 0 12px; }
   .hud-bottom { bottom: max(20px, env(safe-area-inset-bottom)); min-height: 58px; }
   .feet { position: absolute; left: 0; bottom: 80px; }
   .foot-chip { padding: 8px 11px; font-size: 12px; min-height: 36px; }
