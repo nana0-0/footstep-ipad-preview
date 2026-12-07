@@ -2,13 +2,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { crossedContacts } from './phase.js';
+import { GamepadInput } from './controller.js';
+import { HapticLink } from './haptics.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount'].map(id => [id, $(id)]));
+const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection'].map(id => [id, $(id)]));
 const labels = { idle:'IDLE / 待機', forward:'FORWARD / 前進', backward:'BACKWARD / 後退', left:'LEFT TURN / 左旋回', right:'RIGHT TURN / 右旋回' };
 let manifest, character, mixer, actions = {}, activeAction, activeMotion = 'idle', walkTime = 0, running = false, ready = false, loading = false, currentSex = 'Men';
 const logs = [], counts = { LEFT:0, RIGHT:0 }, flashes = { LEFT:0, RIGHT:0 };
 const keys = new Set();
+let gamepadInput, hapticLink, connectionProfile = null, inputOwner = null;
+let movement = {moveZ:0,turn:0,rate:1};
 const actor = new THREE.Group();
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#19232e');
@@ -75,7 +79,7 @@ function log(event, delivery = '') {
   ui.log.prepend(li);
   while(ui.log.children.length > 12) ui.log.lastChild.remove();
 }
-function send() { return 'デモ'; }
+function send(payload) { return hapticLink?.send(payload) ? '送信要求' : 'デモ'; }
 function playAction(name) {
   const next = actions[name];
   if (activeAction === next) return;
@@ -83,22 +87,30 @@ function playAction(name) {
   next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(.15).play();
   activeAction = next;
 }
-function start(motion = ui.motion.value) {
-  if (!ready || loading || (running && activeMotion === motion)) return;
+function start(motion = ui.motion.value, owner = 'manual') {
+  if (!ready || loading) return;
+  inputOwner = owner;
+  if(owner !== 'gamepad') movement = {moveZ:motion === 'forward' ? 1 : motion === 'backward' ? -1 : 0,turn:motion === 'left' ? -1 : motion === 'right' ? 1 : 0,rate:1};
+  if(running && activeMotion === motion) return;
+  const wasRunning = running;
   activeMotion = motion;
   ui.motion.value = motion;
   running = true;
   walkTime = 0;
   playAction(motion);
-  log('START', send('START'));
+  if(!wasRunning) log('START', send('START'));
   ui.motionLabel.textContent = labels[motion];
   ui.walk.textContent = '歩行中';
   ui.walk.disabled = true;
   ui.stop.disabled = false;
 }
 function stop() {
-  if (running) log('STOP', send('STOP'));
+  const wasRunning = running;
   running = false;
+  gamepadInput?.suspend();
+  inputOwner = null;
+  movement = {moveZ:0,turn:0,rate:1};
+  if(wasRunning) log('STOP', send('STOP'));
   keys.clear();
   activeMotion = 'idle';
   walkTime = 0;
@@ -194,18 +206,66 @@ window.addEventListener('keydown', event => {
   if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.toLowerCase();
   if(event.code === 'Space') {event.preventDefault(); stop();}
-  if(keyboardMotions[key]) { event.preventDefault(); keys.delete(key); keys.add(key); start(keyboardMotions[key]); }
+  if(keyboardMotions[key]) { event.preventDefault(); keys.delete(key); keys.add(key); start(keyboardMotions[key], 'keyboard'); }
 });
 window.addEventListener('keyup', event => {
   const key = event.key.toLowerCase();
   if(!keys.has(key)) return;
   keys.delete(key);
   const last = [...keys].at(-1);
-  if(last) start(keyboardMotions[last]); else stop();
+  if(last) start(keyboardMotions[last], 'keyboard'); else if(inputOwner === 'keyboard') stop();
 });
 window.addEventListener('blur', stop);
 document.addEventListener('visibilitychange', () => {if(document.hidden) stop();});
-window.addEventListener('pagehide', stop);
+window.addEventListener('pagehide', () => {stop();hapticLink?.disconnect();});
+
+gamepadInput = new GamepadInput({
+  getPads:()=> typeof navigator.getGamepads === 'function' && window.isSecureContext ? navigator.getGamepads() : null,
+  onMove:command=>{ movement = command; start(command.motion, 'gamepad'); },
+  onStop:stop,
+  onStatus:state=>{
+    ui.controllerStatus.textContent = state === 'connected' ? 'コントローラ 接続済み' : state === 'unsupported' ? 'コントローラ入力には対応ブラウザのHTTPS画面が必要です' : 'コントローラを接続し、ボタンを押してください';
+  }
+});
+function showConnectionError(error) {
+  ui.connectionError.textContent = `接続できませんでした：${error.message}`;
+  stop();
+  if(!ui.connectionDialog.open) ui.connectionDialog.showModal();
+}
+hapticLink = new HapticLink({
+  createClient:(endpoint,options)=>window.mqtt.connect(endpoint,options),
+  onState:state=>{
+    const connected = state === 'connected';
+    const text = connected ? '接続済み' : state === 'disconnected' ? '未接続' : '接続中…';
+    ui.connection.textContent = `Arduino ${text}`;
+    ui.connect.textContent = text;
+    ui.connect.setAttribute('aria-pressed', String(connected));
+    ui.connect.setAttribute('aria-label', state === 'disconnected' ? 'Arduinoに接続' : 'Arduinoの接続を解除');
+    ui.connect.classList.toggle('connected',connected);
+    stop();
+  },
+  onError:showConnectionError
+});
+function connectArduino() {
+  ui.connectionError.textContent = '';
+  try { hapticLink.connect(connectionProfile,location.protocol === 'https:'); }
+  catch(error) { hapticLink.disconnect(); showConnectionError(error); }
+}
+ui.connect.addEventListener('click',()=>{
+  stop();
+  if(hapticLink.client) {hapticLink.disconnect();return;}
+  ui.connectionError.textContent = '';
+  if(connectionProfile) connectArduino();
+  else ui.connectionDialog.showModal();
+});
+ui.connectionForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  connectionProfile = {endpoint:ui.mqttEndpoint.value.trim(),username:ui.mqttUsername.value,password:ui.mqttPassword.value,topic:ui.mqttTopic.value.trim()};
+  ui.connectionDialog.close();
+  connectArduino();
+});
+ui.cancelConnection.addEventListener('click',()=>ui.connectionDialog.close());
+ui.connectionDialog.addEventListener('close',()=>gamepadInput.suspend());
 
 ui.download.addEventListener('click', () => {
   const columns = ['timestamp','browserTimeMs','motion','event','delivery'];
@@ -221,6 +281,7 @@ function frame(now) {
   previousFrame = now;
   // Suspend rather than replay contacts after background throttling or a long stall.
   if(dt > .2 && running) stop();
+  gamepadInput.poll(ready && !loading && !document.hidden && document.hasFocus() && !ui.connectionDialog.open);
   const delta = Math.min(dt,.05);
   const speed = Number(ui.speed.value);
   oldPosition.copy(actor.position);
@@ -228,11 +289,10 @@ function frame(now) {
   if(ready && !loading) {
     if(running) {
       const previous = walkTime;
-      walkTime += delta * speed;
-      if(activeMotion === 'left') actor.rotation.y += delta * .6 * speed;
-      else if(activeMotion === 'right') actor.rotation.y -= delta * .6 * speed;
-      else actor.translateZ(delta * .85 * speed * (activeMotion === 'forward' ? 1 : -1));
-      mixer.update(delta * speed);
+      walkTime += delta * speed * movement.rate;
+      actor.rotation.y -= delta * .6 * speed * movement.turn;
+      actor.translateZ(delta * .85 * speed * movement.moveZ);
+      mixer.update(delta * speed * movement.rate);
       actor.updateMatrixWorld(true);
       const config = manifest[currentSex][activeMotion];
       for(const marker of crossedContacts(previous,walkTime,activeAction.getClip().duration,config.events,Number(ui.phase.value))) footContact(marker.side);
