@@ -26,7 +26,7 @@
 <label for="motion">動作</label><select id="motion"><option value="forward">前進</option><option value="backward">後退</option><option value="left">その場で左旋回</option><option value="right">その場で右旋回</option></select>
 <div class="label-row"><label for="speed">再生速度</label><output id="speedValue">1.00×</output></div><input id="speed" type="range" min="0.4" max="1.8" step="0.05" value="1">
 <div class="label-row"><label for="phase">接地タイミング補正</label><output id="phaseValue">0%</output></div><input id="phase" type="range" min="-0.5" max="0.5" step="0.01" value="0"><p class="hint">アニメーション1周に対する位相の補正です。</p>
-<div class="button-row"><button id="walk" class="primary" disabled>歩行を開始</button><button id="stop" disabled>停止</button></div><p class="hint">左スティック／十字キー：前後移動・旋回<br>B／○：停止 · スティックを戻すと停止<br>タップ操作・WASDにも対応</p>
+<div class="button-row"><button id="walk" class="primary" disabled>歩行を開始</button><button id="stop" disabled>停止</button></div><p class="hint">左スティック／十字キー：前後移動・旋回<br>右スティック：視点を上下左右に操作<br>B／○：停止 · スティックを戻すと停止<br>タップ操作・WASDにも対応</p>
 </section>
 <section class="card connection-card" aria-label="Arduino接続">
 <h2>Arduino接続</h2>

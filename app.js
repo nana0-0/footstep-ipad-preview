@@ -5,6 +5,7 @@ import { crossedContacts } from './phase.js';
 import { GamepadInput } from './controller.js';
 import { HapticLink } from './haptics.js';
 import { prepareTurnClip } from './locomotion.js';
+import { orbitOffset } from './camera-orbit.js';
 
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
@@ -19,6 +20,7 @@ const logs = [], counts = { LEFT:0, RIGHT:0 }, flashes = { LEFT:0, RIGHT:0 };
 const keys = new Set();
 let gamepadInput, hapticLink, connectionProfile = null, inputOwner = null;
 let movement = {moveZ:0,turn:0,rate:1};
+let cameraLook = {x:0,y:0};
 const actor = new THREE.Group();
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#19232e');
@@ -36,6 +38,7 @@ controls.enableDamping = true;
 controls.enablePan = false;
 controls.minDistance = 2.2;
 controls.maxDistance = 10;
+controls.minPolarAngle = .15;
 controls.maxPolarAngle = Math.PI / 2 - .03;
 function resetCamera() {
   const damping = controls.enableDamping;
@@ -115,10 +118,13 @@ function start(motion = ui.motion.value, owner = 'manual') {
   ui.walk.disabled = true;
   ui.stop.disabled = false;
 }
-function stop() {
+function stop(options = {}) {
   const wasRunning = running;
   running = false;
-  gamepadInput?.suspend();
+  if(options.suspendGamepad !== false) {
+    gamepadInput?.suspend();
+    cameraLook = {x:0,y:0};
+  }
   inputOwner = null;
   movement = {moveZ:0,turn:0,rate:1};
   if(wasRunning) log('STOP', send('STOP'));
@@ -235,7 +241,10 @@ window.addEventListener('pagehide', () => {stop();hapticLink?.disconnect();});
 gamepadInput = new GamepadInput({
   getPads:()=> typeof navigator.getGamepads === 'function' && window.isSecureContext ? navigator.getGamepads() : null,
   onMove:command=>{ movement = command; start(command.motion, 'gamepad'); },
-  onStop:stop,
+  onStop:reason=>{
+    if(reason !== 'release' || inputOwner === 'gamepad') stop({suspendGamepad:reason !== 'release'});
+  },
+  onLook:look=>{cameraLook = look;},
   onStatus:state=>{
     ui.controllerStatus.textContent = state === 'connected' ? 'コントローラ 接続済み' : state === 'unsupported' ? 'コントローラ入力には対応ブラウザのHTTPS画面が必要です' : 'コントローラを接続し、ボタンを押してください';
   }
@@ -293,7 +302,7 @@ function frame(now) {
   const dt = (now - previousFrame) / 1000;
   previousFrame = now;
   // Suspend rather than replay contacts after background throttling or a long stall.
-  if(dt > .2 && running) stop();
+  if(dt > .2) stop();
   gamepadInput.poll(ready && !loading && !document.hidden && document.hasFocus() && !ui.connectionDialog.open);
   const delta = Math.min(dt,.05);
   const speed = Number(ui.speed.value);
@@ -318,6 +327,13 @@ function frame(now) {
   camera.position.sub(controls.target)
     .applyAxisAngle(THREE.Object3D.DEFAULT_UP, actor.rotation.y - previousHeading)
     .add(controls.target);
+  if(cameraLook.x || cameraLook.y) {
+    const offset = camera.position.clone().sub(controls.target);
+    const next = orbitOffset(offset,cameraLook,delta,{
+      minPolarAngle:controls.minPolarAngle,maxPolarAngle:controls.maxPolarAngle
+    });
+    camera.position.set(next.x,next.y,next.z).add(controls.target);
+  }
   sun.position.copy(actor.position).add(new THREE.Vector3(4,7,4));
   sun.target.position.copy(actor.position);
   grid.position.x = Math.round(actor.position.x);
