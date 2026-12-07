@@ -4,10 +4,16 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { crossedContacts } from './phase.js';
 import { GamepadInput } from './controller.js';
 import { HapticLink } from './haptics.js';
+import { prepareTurnClip } from './locomotion.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection'].map(id => [id, $(id)]));
-const labels = { idle:'IDLE / 待機', forward:'FORWARD / 前進', backward:'BACKWARD / 後退', left:'LEFT TURN / 左旋回', right:'RIGHT TURN / 右旋回' };
+const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
+const labels = {idle:'待機',forward:'前進',backward:'後退',left:'左旋回',right:'右旋回'};
+function isTurning(motion) {return motion === 'left' || motion === 'right';}
+function updatePlayButton() {
+  const turning = isTurning(running ? activeMotion : ui.motion.value);
+  ui.walk.textContent = running ? (turning ? '旋回中' : '歩行中') : (turning ? '旋回を開始' : '歩行を開始');
+}
 let manifest, character, mixer, actions = {}, activeAction, activeMotion = 'idle', walkTime = 0, running = false, ready = false, loading = false, currentSex = 'Men';
 const logs = [], counts = { LEFT:0, RIGHT:0 }, flashes = { LEFT:0, RIGHT:0 };
 const keys = new Set();
@@ -27,14 +33,19 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 ui.viewport.append(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.enablePan = false;
 controls.minDistance = 2.2;
 controls.maxDistance = 10;
 controls.maxPolarAngle = Math.PI / 2 - .03;
 function resetCamera() {
-  controls.target.set(0, 1, 0);
-  const rearDirection = new THREE.Vector3(0, 1.5, -4.8).normalize();
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.target.copy(actor.position).add(new THREE.Vector3(0,1,0));
+  const rearDirection = new THREE.Vector3(0,1.5,-4.8).normalize().applyQuaternion(actor.quaternion);
   camera.position.copy(controls.target).addScaledVector(rearDirection, controls.maxDistance);
   controls.update();
+  controls.enableDamping = damping;
 }
 resetCamera();
 scene.add(new THREE.HemisphereLight(0xc6e3ff, 0x5a635b, 2.5));
@@ -100,7 +111,7 @@ function start(motion = ui.motion.value, owner = 'manual') {
   playAction(motion);
   if(!wasRunning) log('START', send('START'));
   ui.motionLabel.textContent = labels[motion];
-  ui.walk.textContent = '歩行中';
+  updatePlayButton();
   ui.walk.disabled = true;
   ui.stop.disabled = false;
 }
@@ -116,7 +127,7 @@ function stop() {
   walkTime = 0;
   if (ready) playAction('idle');
   ui.motionLabel.textContent = labels.idle;
-  ui.walk.textContent = '歩行を開始';
+  updatePlayButton();
   ui.walk.disabled = !ready || loading;
   ui.stop.disabled = true;
 }
@@ -157,8 +168,9 @@ async function loadCharacter(sex) {
     const nextMixer = new THREE.AnimationMixer(nextCharacter);
     const nextActions = {};
     for(const name of Object.keys(manifest[sex])) {
-      const clip = THREE.AnimationClip.findByName(gltf.animations, name);
-      if(!clip) throw new Error(`${name}: アニメーションがありません`);
+      const sourceClip = THREE.AnimationClip.findByName(gltf.animations, name);
+      if(!sourceClip) throw new Error(`${name}: アニメーションがありません`);
+      const clip = prepareTurnClip(sourceClip);
       clip.duration = manifest[sex][name].lastFrame / 30;
       nextActions[name] = nextMixer.clipAction(clip);
     }
@@ -195,7 +207,8 @@ async function loadCharacter(sex) {
 ui.character.addEventListener('change', () => loadCharacter(ui.character.value));
 ui.walk.addEventListener('click', () => start());
 ui.stop.addEventListener('click', stop);
-ui.motion.addEventListener('change', () => { if(running) start(); });
+ui.motion.addEventListener('change', () => { if(running) start(); else updatePlayButton(); });
+ui.resetView.addEventListener('click',resetCamera);
 ui.speed.addEventListener('input', () => $('speedValue').textContent = `${Number(ui.speed.value).toFixed(2)}×`);
 ui.phase.addEventListener('input', () => {
   stop();

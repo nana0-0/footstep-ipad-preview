@@ -1,3 +1,4 @@
+import {resolveLocomotion} from './locomotion.js';
 const clamp = value => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
 const pressed = (pad, index) => Boolean(pad.buttons?.[index]?.pressed);
 export function decodeGamepad(pad, deadZone = .2) {
@@ -21,9 +22,10 @@ export class GamepadInput {
     this.needsNeutral = true;
     this.stopHeld = false;
     this.lastStatus = '';
+    this.previousMotion = null;
   }
   status(value) { if(value !== this.lastStatus) { this.lastStatus = value; this.onStatus(value); } }
-  suspend() { this.needsNeutral = true; this.active = false; }
+  suspend() { this.needsNeutral = true; this.active = false; this.previousMotion = null; }
   poll(enabled = true) {
     let pads;
     try { pads = this.getPads(); } catch { pads = null; }
@@ -48,9 +50,11 @@ export class GamepadInput {
     this.stopHeld = false;
     if(!command.motion) {
       if(this.active) this.onStop();
-      this.active = false; this.needsNeutral = false; return;
+      this.active = false; this.needsNeutral = false; this.previousMotion = null; return;
     }
     if(this.needsNeutral) return;
+    command.motion = resolveLocomotion(command.moveZ,command.turn,this.previousMotion);
+    this.previousMotion = command.motion;
     this.active = true;
     this.onMove(command);
   }
