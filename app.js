@@ -8,13 +8,15 @@ import { prepareTurnClip } from './locomotion.js';
 import { orbitOffset } from './camera-orbit.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','motion','speed','phase','walk','stop','connection','connect','motionLabel','log','download','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
+const ui = Object.fromEntries(['viewport','loading','character','walk','connect','motionLabel','leftFoot','rightFoot','leftCount','rightCount','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView'].map(id => [id, $(id)]));
 const labels = {idle:'待機',forward:'前進',backward:'後退',left:'左旋回',right:'右旋回'};
-function isTurning(motion) {return motion === 'left' || motion === 'right';}
 function updatePlayButton() {
-  const turning = isTurning(running ? activeMotion : ui.motion.value);
-  ui.walk.textContent = running ? (turning ? '旋回中' : '歩行中') : (turning ? '旋回を開始' : '歩行を開始');
+  const automatic = running && inputOwner === 'auto';
+  ui.walk.textContent = automatic ? '歩行を停止' : '歩行を開始';
+  ui.walk.setAttribute('aria-pressed',String(automatic));
+  ui.walk.disabled = !ready || loading;
 }
+const playback = {speed:1,phase:0};
 let manifest, character, mixer, actions = {}, activeAction, activeMotion = 'idle', walkTime = 0, running = false, ready = false, loading = false, currentSex = 'Men';
 const logs = [], counts = { LEFT:0, RIGHT:0 }, flashes = { LEFT:0, RIGHT:0 };
 const keys = new Set();
@@ -86,12 +88,7 @@ function log(event, delivery = '') {
   const row = {timestamp:new Date().toISOString(), browserTimeMs:performance.now().toFixed(2), motion:activeMotion, event, delivery};
   logs.push(row);
   if (logs.length > 20000) logs.shift();
-  const li = document.createElement('li');
-  const time = document.createElement('span'); time.textContent = new Date().toLocaleTimeString('ja-JP', {hour12:false});
-  const message = document.createElement('b'); message.textContent = `  ${event}`;
-  li.append(time, message, document.createTextNode(`  ${delivery}`));
-  ui.log.prepend(li);
-  while(ui.log.children.length > 12) ui.log.lastChild.remove();
+
 }
 function send(payload) { return hapticLink?.send(payload) ? '送信要求' : 'デモ'; }
 function playAction(name) {
@@ -101,22 +98,19 @@ function playAction(name) {
   next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(.15).play();
   activeAction = next;
 }
-function start(motion = ui.motion.value, owner = 'manual') {
+function start(motion = 'forward', owner = 'auto') {
   if (!ready || loading) return;
   inputOwner = owner;
   if(owner !== 'gamepad') movement = {moveZ:motion === 'forward' ? 1 : motion === 'backward' ? -1 : 0,turn:motion === 'left' ? -1 : motion === 'right' ? 1 : 0,rate:1};
-  if(running && activeMotion === motion) return;
+  if(running && activeMotion === motion) {updatePlayButton();return;}
   const wasRunning = running;
   activeMotion = motion;
-  ui.motion.value = motion;
   running = true;
   walkTime = 0;
   playAction(motion);
   if(!wasRunning) log('START', send('START'));
   ui.motionLabel.textContent = labels[motion];
   updatePlayButton();
-  ui.walk.disabled = true;
-  ui.stop.disabled = false;
 }
 function stop(options = {}) {
   const wasRunning = running;
@@ -135,7 +129,6 @@ function stop(options = {}) {
   ui.motionLabel.textContent = labels.idle;
   updatePlayButton();
   ui.walk.disabled = !ready || loading;
-  ui.stop.disabled = true;
 }
 function footContact(side) {
   counts[side]++;
@@ -211,15 +204,11 @@ async function loadCharacter(sex) {
   }
 }
 ui.character.addEventListener('change', () => loadCharacter(ui.character.value));
-ui.walk.addEventListener('click', () => start());
-ui.stop.addEventListener('click', stop);
-ui.motion.addEventListener('change', () => { if(running) start(); else updatePlayButton(); });
-ui.resetView.addEventListener('click',resetCamera);
-ui.speed.addEventListener('input', () => $('speedValue').textContent = `${Number(ui.speed.value).toFixed(2)}×`);
-ui.phase.addEventListener('input', () => {
-  stop();
-  $('phaseValue').textContent = `${Math.round(Number(ui.phase.value)*100)}%`;
+ui.walk.addEventListener('click', () => {
+  if(running && inputOwner === 'auto') stop();
+  else {gamepadInput.suspend();start('forward','auto');}
 });
+ui.resetView.addEventListener('click',resetCamera);
 const keyboardMotions = {w:'forward', s:'backward', a:'left', d:'right'};
 window.addEventListener('keydown', event => {
   if(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -246,7 +235,8 @@ gamepadInput = new GamepadInput({
   },
   onLook:look=>{cameraLook = look;},
   onStatus:state=>{
-    ui.controllerStatus.textContent = state === 'connected' ? 'コントローラ 接続済み' : state === 'unsupported' ? 'コントローラ入力には対応ブラウザのHTTPS画面が必要です' : 'コントローラを接続し、ボタンを押してください';
+    ui.controllerStatus.textContent = state === 'connected' ? '接続済み' : state === 'unsupported' ? '利用不可' : '未接続';
+    ui.controllerStatus.classList.toggle('is-connected',state === 'connected');
   }
 });
 function showConnectionError(error) {
@@ -259,7 +249,6 @@ hapticLink = new HapticLink({
   onState:state=>{
     const connected = state === 'connected';
     const text = connected ? '接続済み' : state === 'disconnected' ? '未接続' : '接続中…';
-    ui.connection.textContent = `Arduino ${text}`;
     ui.connect.textContent = text;
     ui.connect.setAttribute('aria-pressed', String(connected));
     ui.connect.setAttribute('aria-label', state === 'disconnected' ? 'Arduinoに接続' : 'Arduinoの接続を解除');
@@ -289,13 +278,6 @@ ui.connectionForm.addEventListener('submit',event=>{
 ui.cancelConnection.addEventListener('click',()=>ui.connectionDialog.close());
 ui.connectionDialog.addEventListener('close',()=>gamepadInput.suspend());
 
-ui.download.addEventListener('click', () => {
-  const columns = ['timestamp','browserTimeMs','motion','event','delivery'];
-  const csv = '\ufeff' + [columns.join(','), ...logs.map(row => columns.map(key => '"'+String(row[key]).replaceAll('"','""')+'"').join(','))].join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const link = document.createElement('a'); link.href = url; link.download = 'footstep-log.csv'; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
 let previousFrame = performance.now();
 const oldPosition = new THREE.Vector3();
 function frame(now) {
@@ -305,7 +287,7 @@ function frame(now) {
   if(dt > .2) stop();
   gamepadInput.poll(ready && !loading && !document.hidden && document.hasFocus() && !ui.connectionDialog.open);
   const delta = Math.min(dt,.05);
-  const speed = Number(ui.speed.value);
+  const speed = playback.speed;
   oldPosition.copy(actor.position);
   const previousHeading = actor.rotation.y;
   if(ready && !loading) {
@@ -317,7 +299,7 @@ function frame(now) {
       mixer.update(delta * speed * movement.rate);
       actor.updateMatrixWorld(true);
       const config = manifest[currentSex][activeMotion];
-      for(const marker of crossedContacts(previous,walkTime,activeAction.getClip().duration,config.events,Number(ui.phase.value))) footContact(marker.side);
+      for(const marker of crossedContacts(previous,walkTime,activeAction.getClip().duration,config.events,playback.phase)) footContact(marker.side);
     } else mixer.update(delta);
   }
   const displacement = actor.position.clone().sub(oldPosition);

@@ -10,7 +10,7 @@
 <script type="module" src="./app.js"></script>
 </head>
 <body>
-<header><a class="brand" href="./">◈ <span>FOOTSTEP LAB</span></a><span class="tag">Three.js × Arduino</span><span id="connection" class="status">Arduino 未接続</span></header>
+<header><a class="brand" href="./">◈ <span>FOOTSTEP LAB</span></a><div class="header-connection"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduinoに接続" aria-pressed="false">未接続</button></div></header>
 <main>
 <section class="scene-panel" aria-label="3D歩行プレビュー">
 <div id="viewport"></div>
@@ -20,20 +20,15 @@
 <div class="feet"><div id="leftFoot"><span>LEFT</span><strong>左足</strong><small id="leftCount">0 contacts</small></div><div id="rightFoot"><span>RIGHT</span><strong>右足</strong><small id="rightCount">0 contacts</small></div></div>
 </section>
 <aside>
-<section class="card"><div class="card-title"><h2>動作コントロール</h2></div>
-<p id="controllerStatus" class="controller-status" role="status">コントローラを接続し、ボタンを押してください</p>
-<label for="character">キャラクター</label><select id="character" disabled><option value="Men">男性モデル</option><option value="Women">女性モデル</option></select>
-<label for="motion">動作</label><select id="motion"><option value="forward">前進</option><option value="backward">後退</option><option value="left">その場で左旋回</option><option value="right">その場で右旋回</option></select>
-<div class="label-row"><label for="speed">再生速度</label><output id="speedValue">1.00×</output></div><input id="speed" type="range" min="0.4" max="1.8" step="0.05" value="1">
-<div class="label-row"><label for="phase">接地タイミング補正</label><output id="phaseValue">0%</output></div><input id="phase" type="range" min="-0.5" max="0.5" step="0.01" value="0"><p class="hint">アニメーション1周に対する位相の補正です。</p>
-<div class="button-row"><button id="walk" class="primary" disabled>歩行を開始</button><button id="stop" disabled>停止</button></div><p class="hint">左スティック／十字キー：前後移動・旋回<br>右スティック：視点を上下左右に操作<br>B／○：停止 · スティックを戻すと停止<br>タップ操作・WASDにも対応</p>
+<section class="card connection-card" aria-label="コントローラーの接続状態">
+<h2>コントローラー</h2><span id="controllerStatus" class="controller-status" role="status" title="接続後にコントローラーのボタンを一度押すと検出します">未接続</span>
 </section>
-<section class="card connection-card" aria-label="Arduino接続">
-<h2>Arduino接続</h2>
-<button id="connect" class="connection-state" aria-label="Arduinoに接続" aria-pressed="false">未接続</button>
+<section class="card"><div class="card-title"><h2 id="characterHeading">キャラクター</h2></div>
+<select id="character" aria-labelledby="characterHeading" disabled><option value="Men">男性モデル</option><option value="Women">女性モデル</option></select>
 </section>
-
-<section class="card log-card"><div class="card-title"><h2>接地・送信ログ</h2><button id="download" class="text-button">CSV保存</button></div><p class="hint">送信表示はブラウザ側の記録です。実機の受信・振動開始は未測定です。</p><ol id="log" aria-label="最新イベント"></ol></section>
+<section class="card"><div class="card-title"><h2>自動操作モード</h2></div>
+<button id="walk" class="primary auto-walk" aria-pressed="false" disabled>歩行を開始</button>
+</section>
 </aside>
 </main>
 <dialog id="connectionDialog">
@@ -48,5 +43,5 @@
 <div class="button-row"><button type="submit" class="primary">接続</button><button id="cancelConnection" type="button">閉じる</button></div>
 </form>
 </dialog>
-<footer>Gamepad API対応 · Arduino連携にはWSS対応のMQTT接続先が必要です</footer>
+
 </body></html>
