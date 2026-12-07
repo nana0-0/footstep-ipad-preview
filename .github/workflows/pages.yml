@@ -21,6 +21,21 @@ jobs:
       - name: Test input and haptic connection
         run: npm test
       - uses: actions/configure-pages@v5
+      - name: Version browser assets
+        env:
+          SITE_VERSION: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
+          const version=process.env.SITE_VERSION;
+          const files=readdirSync('.').filter(name=>name==='index.html'||name.endsWith('.js'));
+          for(const file of files) {
+            const source=readFileSync(file,'utf8');
+            const result=source.replace(/(["'])(\.\/(?:app|controller|phase|haptics|locomotion|camera-orbit)\.js|\.\/style\.css)(?:\?[^"']*)?\1/g,
+              (_,quote,url)=>`${quote}${url}?v=${version}${quote}`);
+            writeFileSync(file,result);
+          }
+          JS
       - uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
