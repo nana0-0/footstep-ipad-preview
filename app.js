@@ -6,9 +6,10 @@ import { GamepadInput } from './controller.js';
 import { HapticLink } from './haptics.js';
 import { prepareTurnClip } from './locomotion.js';
 import { orbitOffset } from './camera-orbit.js';
+import {loadConnectionProfile,saveConnectionProfile,forgetConnectionProfile,normalizeConnectionProfile} from './connection-profile.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport','loading','character','walk','connect','leftFoot','rightFoot','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView','characterDialog','openCharacter','characterName'].map(id => [id, $(id)]));
+const ui = Object.fromEntries(['viewport','loading','character','walk','connect','leftFoot','rightFoot','controllerStatus','connectionDialog','connectionForm','mqttEndpoint','mqttUsername','mqttPassword','mqttTopic','connectionError','cancelConnection','resetView','characterDialog','openCharacter','characterName','rememberConnection','profileNotice','disconnectConnection','forgetConnection'].map(id => [id, $(id)]));
 function updatePlayButton() {
   const automatic = running && inputOwner === 'auto';
   ui.walk.textContent = automatic ? '歩行を停止' : '歩行を開始';
@@ -20,6 +21,7 @@ let manifest, character, mixer, actions = {}, activeAction, activeMotion = 'idle
 const flashes = {LEFT:0,RIGHT:0};
 const keys = new Set();
 let gamepadInput, hapticLink, connectionProfile = null, inputOwner = null;
+let saveAfterConnect = false;
 let movement = {moveZ:0,turn:0,rate:1};
 let cameraLook = {x:0,y:0};
 const actor = new THREE.Group();
@@ -246,8 +248,21 @@ hapticLink = new HapticLink({
     const text = connected ? '接続済み' : state === 'disconnected' ? '未接続' : '接続中…';
     ui.connect.textContent = text;
     ui.connect.setAttribute('aria-pressed', String(connected));
-    ui.connect.setAttribute('aria-label', state === 'disconnected' ? 'Arduinoに接続' : 'Arduinoの接続を解除');
+    ui.connect.setAttribute('aria-label', 'Arduino接続設定を開く');
     ui.connect.classList.toggle('connected',connected);
+    ui.disconnectConnection.hidden = state === 'disconnected';
+    if(connected && saveAfterConnect) {
+      saveAfterConnect = false;
+      try {
+        saveConnectionProfile(window.localStorage,connectionProfile);
+        ui.forgetConnection.hidden = false;
+        ui.profileNotice.textContent = '接続設定を保存しました。次回から自動接続します。';
+      } catch {
+        ui.rememberConnection.checked = false;
+        ui.profileNotice.textContent = 'このブラウザでは設定を保存できませんでした。今回の接続は利用できます。';
+        if(!ui.connectionDialog.open) ui.connectionDialog.showModal();
+      }
+    }
     stop();
   },
   onError:showConnectionError
@@ -259,17 +274,47 @@ function connectArduino() {
 }
 ui.connect.addEventListener('click',()=>{
   stop();
-  if(hapticLink.client) {hapticLink.disconnect();return;}
   ui.connectionError.textContent = '';
-  if(connectionProfile) connectArduino();
-  else ui.connectionDialog.showModal();
+  ui.connectionDialog.showModal();
 });
 ui.connectionForm.addEventListener('submit',event=>{
   event.preventDefault();
-  connectionProfile = {endpoint:ui.mqttEndpoint.value.trim(),username:ui.mqttUsername.value,password:ui.mqttPassword.value,topic:ui.mqttTopic.value.trim()};
+  try {
+    connectionProfile = normalizeConnectionProfile({endpoint:ui.mqttEndpoint.value,username:ui.mqttUsername.value,password:ui.mqttPassword.value,topic:ui.mqttTopic.value});
+    saveAfterConnect = ui.rememberConnection.checked;
+    if(!saveAfterConnect) {
+      try {
+        forgetConnectionProfile(window.localStorage);
+        ui.forgetConnection.hidden = true;
+        ui.profileNotice.textContent = '';
+      } catch {
+        ui.profileNotice.textContent = '保存設定にアクセスできません。今回の接続は保存せずに行います。';
+      }
+    }
+  } catch(error) {showConnectionError(error);return;}
   ui.connectionDialog.close();
   connectArduino();
 });
+ui.disconnectConnection.addEventListener('click',()=>{stop();saveAfterConnect=false;hapticLink.disconnect();});
+ui.forgetConnection.addEventListener('click',()=>{
+  try {forgetConnectionProfile(window.localStorage);}
+  catch {ui.profileNotice.textContent='保存した設定を削除できませんでした。';return;}
+  stop();saveAfterConnect=false;hapticLink.disconnect();connectionProfile=null;
+  ui.mqttEndpoint.value=ui.mqttEndpoint.defaultValue;
+  ui.mqttUsername.value='';ui.mqttPassword.value='';ui.mqttTopic.value=ui.mqttTopic.defaultValue;
+  ui.rememberConnection.checked=false;ui.forgetConnection.hidden=true;
+  ui.connectionError.textContent='';ui.profileNotice.textContent='保存した接続設定を削除しました。';
+});
+function restoreConnectionProfile() {
+  try {connectionProfile=loadConnectionProfile(window.localStorage);} catch {connectionProfile=null;}
+  if(!connectionProfile) return;
+  ui.mqttEndpoint.value=connectionProfile.endpoint;
+  ui.mqttUsername.value=connectionProfile.username;
+  ui.mqttPassword.value=connectionProfile.password;
+  ui.mqttTopic.value=connectionProfile.topic;
+  ui.rememberConnection.checked=true;ui.forgetConnection.hidden=false;
+}
+restoreConnectionProfile();
 ui.cancelConnection.addEventListener('click',()=>ui.connectionDialog.close());
 ui.connectionDialog.addEventListener('close',()=>gamepadInput.suspend());
 
@@ -327,6 +372,7 @@ requestAnimationFrame(frame);
 try {
   manifest = await fetch(new URL('./models/manifest.json', import.meta.url)).then(r => r.json());
   await loadCharacter('Men');
+  if(connectionProfile) connectArduino();
 } catch(error) {
   ui.loading.textContent = `初期化エラー: ${error.message}`;
   console.error(error);

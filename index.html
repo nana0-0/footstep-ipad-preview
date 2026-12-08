@@ -21,7 +21,7 @@
 <span id="controllerStatus" class="controller-status" role="status">未接続</span>
 </div>
 <div class="hud-top-right">
-<div class="hud-chip arduino-chip"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduinoに接続" aria-pressed="false">未接続</button></div>
+<div class="hud-chip arduino-chip"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduino接続設定を開く" aria-pressed="false">未接続</button></div>
 <button id="openCharacter" class="hud-chip character-button" type="button" aria-label="キャラクターを切り替える" aria-haspopup="dialog">
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span id="characterName">男性モデル</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
 </button>
@@ -51,9 +51,12 @@
 <label for="mqttUsername">ユーザー名</label><input id="mqttUsername" autocomplete="off">
 <label for="mqttPassword">パスワード</label><input id="mqttPassword" type="password" autocomplete="off">
 <label for="mqttTopic">トピック</label><input id="mqttTopic" value="footstep" required spellcheck="false">
-<p class="hint">認証情報はこのタブ内だけで使用します。Arduinoからの応答を受けると「接続済み」になります。</p>
+<label class="remember-connection"><input id="rememberConnection" type="checkbox" checked><span>このブラウザに保存して、次回から自動接続</span></label>
+<p class="hint">ユーザー名・パスワードをこのブラウザに保存します。Arduinoからの応答を受けると「接続済み」になります。</p>
+<p id="profileNotice" class="hint" role="status"></p>
 <p id="connectionError" role="alert"></p>
-<div class="button-row"><button type="submit" class="primary">接続</button><button id="cancelConnection" type="button">閉じる</button></div>
+<div class="button-row"><button type="submit" class="primary">接続</button><button id="disconnectConnection" type="button" hidden>切断</button><button id="cancelConnection" type="button">閉じる</button></div>
+<button id="forgetConnection" type="button" class="forget-connection" hidden>保存した接続設定を削除</button>
 </form>
 </dialog>
 

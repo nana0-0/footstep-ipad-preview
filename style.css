@@ -123,3 +123,7 @@ select { cursor: pointer; }
   .auto-walk { min-width: 220px; min-height: 56px; border-radius: 14px; }
 }
 @media(prefers-reduced-motion:reduce) { *, *::before, *::after { transition: none !important; } }
+.remember-connection { display:flex; align-items:flex-start; gap:10px; margin:20px 0 10px; line-height:1.6; color:#e4efef; }
+.remember-connection input { width:20px; height:20px; min-height:20px; flex-shrink:0; margin:2px 0; accent-color:var(--mint); }
+.forget-connection { display:block; margin:18px auto 0; padding:8px; border:0; background:transparent; color:#a1b6c4; font-size:13px; text-decoration:underline; text-underline-offset:3px; }
+.forget-connection[hidden] { display:none; }
