@@ -21,19 +21,19 @@
 <span id="controllerStatus" class="controller-status" role="status">未接続</span>
 </div>
 <div class="hud-top-right">
-<div class="hud-chip arduino-chip"><span>Arduino</span><button id="connect" class="connection-state" aria-label="Arduino接続設定を開く" aria-pressed="false">未接続</button></div>
+<div class="hud-chip arduino-chip"><span>Arduino</span><span id="connect" class="connection-state" role="status">未接続</span></div>
 <button id="openCharacter" class="hud-chip character-button" type="button" aria-label="キャラクターを切り替える" aria-haspopup="dialog">
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span id="characterName">男性モデル</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
 </button>
 </div>
 </div>
 <div class="hud-bottom">
-<div class="feet" aria-label="左右の接地表示">
+<div class="feet" hidden aria-hidden="true">
 <div id="leftFoot" class="foot-chip"><span class="foot-light" aria-hidden="true"></span><span>左足</span></div>
 <div id="rightFoot" class="foot-chip"><span class="foot-light" aria-hidden="true"></span><span>右足</span></div>
 </div>
 <button id="walk" class="auto-walk" aria-pressed="false" disabled>歩行を開始</button>
-<button id="resetView" class="hud-chip reset-view" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 5v5h5"/><circle cx="12" cy="12" r="2"/></svg><span>視点を戻す</span></button>
+
 </div>
 </main>
 <dialog id="characterDialog" class="character-dialog">
@@ -46,7 +46,8 @@
 </dialog>
 <dialog id="connectionDialog">
 <form id="connectionForm">
-<h2>Arduino接続設定</h2>
+<h2>スタッフ設定</h2>
+<p class="hint">展示中は設定画面を閉じてください。接続が切れると自動で再接続します。</p>
 <label for="mqttEndpoint">WSS接続先</label><input id="mqttEndpoint" type="url" value="wss://mqtt.s.ihavenojob.work/mqtt" required spellcheck="false">
 <label for="mqttUsername">ユーザー名</label><input id="mqttUsername" autocomplete="off">
 <label for="mqttPassword">パスワード</label><input id="mqttPassword" type="password" autocomplete="off">
@@ -56,6 +57,7 @@
 <p id="profileNotice" class="hint" role="status"></p>
 <p id="connectionError" role="alert"></p>
 <div class="button-row"><button type="submit" class="primary">接続</button><button id="disconnectConnection" type="button" hidden>切断</button><button id="cancelConnection" type="button">閉じる</button></div>
+<button id="resetView" class="hud-chip reset-view" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 5v5h5"/><circle cx="12" cy="12" r="2"/></svg><span>視点を戻す</span></button>
 <button id="forgetConnection" type="button" class="forget-connection" hidden>保存した接続設定を削除</button>
 </form>
 </dialog>

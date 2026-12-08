@@ -1,4 +1,4 @@
-// This module contains no endpoint credentials. The user supplies them per session.
+// This module contains no endpoint credentials. Settings come from the staff profile.
 export class HapticLink {
   constructor({createClient,onState = ()=>{},onError = ()=>{},now = ()=>performance.now(),every = (callback,delay)=>globalThis.setInterval(callback,delay),cancel = timer=>globalThis.clearInterval(timer),makeRun = ()=>crypto.randomUUID().replaceAll('-','')}) {
     Object.assign(this,{createClient,onState,onError,now,every,cancel,makeRun});
@@ -53,7 +53,8 @@ export class HapticLink {
   }
   send(payload) {
     if(!this.ready || !this.client?.connected || !['START','STOP','LEFT','RIGHT'].includes(payload)) return false;
-    this.client.publish(this.topic,payload,{qos:0,retain:false},error=>{if(error)this.fail(error);});
+    const client=this.client;
+    client.publish(this.topic,payload,{qos:0,retain:false},error=>{if(error && this.client===client)this.fail(error);});
     return true;
   }
   disconnect() {

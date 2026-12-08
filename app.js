@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { crossedContacts } from './phase.js';
 import { GamepadInput } from './controller.js';
 import { HapticLink } from './haptics.js';
+import { ConnectionRecovery } from './connection-recovery.js';
 import { prepareTurnClip } from './locomotion.js';
 import { orbitOffset } from './camera-orbit.js';
 import {loadConnectionProfile,saveConnectionProfile,forgetConnectionProfile,normalizeConnectionProfile} from './connection-profile.js';
@@ -22,6 +23,7 @@ const flashes = {LEFT:0,RIGHT:0};
 const keys = new Set();
 let gamepadInput, hapticLink, connectionProfile = null, inputOwner = null;
 let saveAfterConnect = false;
+let connectionRecovery;
 let movement = {moveZ:0,turn:0,rate:1};
 let cameraLook = {x:0,y:0};
 const actor = new THREE.Group();
@@ -222,7 +224,9 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', stop);
 document.addEventListener('visibilitychange', () => {if(document.hidden) stop();});
-window.addEventListener('pagehide', () => {stop();hapticLink?.disconnect();});
+window.addEventListener('pagehide', () => {stop();connectionRecovery?.stop();hapticLink?.disconnect();});
+window.addEventListener('pageshow',event=>{if(event.persisted && connectionProfile) connectionRecovery.start();});
+window.addEventListener('online',()=>connectionRecovery?.retryNow());
 
 gamepadInput = new GamepadInput({
   getPads:()=> typeof navigator.getGamepads === 'function' && window.isSecureContext ? navigator.getGamepads() : null,
@@ -239,7 +243,6 @@ gamepadInput = new GamepadInput({
 function showConnectionError(error) {
   ui.connectionError.textContent = `接続できませんでした：${error.message}`;
   stop();
-  if(!ui.connectionDialog.open) ui.connectionDialog.showModal();
 }
 hapticLink = new HapticLink({
   createClient:(endpoint,options)=>window.mqtt.connect(endpoint,options),
@@ -247,8 +250,8 @@ hapticLink = new HapticLink({
     const connected = state === 'connected';
     const text = connected ? '接続済み' : state === 'disconnected' ? '未接続' : '接続中…';
     ui.connect.textContent = text;
-    ui.connect.setAttribute('aria-pressed', String(connected));
-    ui.connect.setAttribute('aria-label', 'Arduino接続設定を開く');
+    ui.connect.dataset.connected = String(connected);
+    if(connected) connectionRecovery?.connected();
     ui.connect.classList.toggle('connected',connected);
     ui.disconnectConnection.hidden = state === 'disconnected';
     if(connected && saveAfterConnect) {
@@ -265,17 +268,34 @@ hapticLink = new HapticLink({
     }
     stop();
   },
-  onError:showConnectionError
+  onError:error=>{showConnectionError(error);connectionRecovery.failed();}
+});
+connectionRecovery = new ConnectionRecovery({
+  connect:()=>connectArduino(),
+  disconnect:()=>hapticLink.disconnect(),
+  onRetry:()=>{ui.connect.textContent='再接続中…';}
 });
 function connectArduino() {
   ui.connectionError.textContent = '';
   try { hapticLink.connect(connectionProfile,location.protocol === 'https:'); }
-  catch(error) { hapticLink.disconnect(); showConnectionError(error); }
+  catch(error) {showConnectionError(error);throw error;}
 }
-ui.connect.addEventListener('click',()=>{
+function openStaffSettings() {
   stop();
-  ui.connectionError.textContent = '';
-  ui.connectionDialog.showModal();
+  if(!ui.connectionDialog.open) ui.connectionDialog.showModal();
+}
+// Five taps within three seconds; ordinary taps only display connection state.
+let staffTaps=0,staffTapStarted=0;
+ui.connect.addEventListener('click',()=>{
+  const now=performance.now();
+  if(now-staffTapStarted>3000){staffTaps=0;staffTapStarted=now;}
+  if(staffTaps++===0)staffTapStarted=now;
+  if(staffTaps===5){staffTaps=0;openStaffSettings();}
+});
+window.addEventListener('keydown',event=>{
+  if(event.ctrlKey && event.altKey && event.code==='KeyS'){
+    event.preventDefault();openStaffSettings();
+  }
 });
 ui.connectionForm.addEventListener('submit',event=>{
   event.preventDefault();
@@ -293,13 +313,13 @@ ui.connectionForm.addEventListener('submit',event=>{
     }
   } catch(error) {showConnectionError(error);return;}
   ui.connectionDialog.close();
-  connectArduino();
+  connectionRecovery.start();
 });
-ui.disconnectConnection.addEventListener('click',()=>{stop();saveAfterConnect=false;hapticLink.disconnect();});
+ui.disconnectConnection.addEventListener('click',()=>{stop();saveAfterConnect=false;connectionRecovery.stop();hapticLink.disconnect();});
 ui.forgetConnection.addEventListener('click',()=>{
   try {forgetConnectionProfile(window.localStorage);}
   catch {ui.profileNotice.textContent='保存した設定を削除できませんでした。';return;}
-  stop();saveAfterConnect=false;hapticLink.disconnect();connectionProfile=null;
+  stop();saveAfterConnect=false;connectionRecovery.stop();hapticLink.disconnect();connectionProfile=null;
   ui.mqttEndpoint.value=ui.mqttEndpoint.defaultValue;
   ui.mqttUsername.value='';ui.mqttPassword.value='';ui.mqttTopic.value=ui.mqttTopic.defaultValue;
   ui.rememberConnection.checked=false;ui.forgetConnection.hidden=true;
@@ -372,7 +392,7 @@ requestAnimationFrame(frame);
 try {
   manifest = await fetch(new URL('./models/manifest.json', import.meta.url)).then(r => r.json());
   await loadCharacter('Men');
-  if(connectionProfile) connectArduino();
+  if(connectionProfile) connectionRecovery.start();
 } catch(error) {
   ui.loading.textContent = `初期化エラー: ${error.message}`;
   console.error(error);

@@ -59,3 +59,16 @@ test('default heartbeat timers retain the browser global receiver for setup and 
     link.disconnect();assert.equal(cancelled,1);
   } finally {globalThis.setInterval=originalEvery;globalThis.clearInterval=originalCancel;}
 });
+test('late publish error from a previous session cannot disconnect the new session',()=>{
+  const f=fixture();let callback;
+  f.link.connect(config);f.client.emit('connect');reply(f);
+  f.client.publish=(_topic,_payload,_flags,done)=>{callback=done;};
+  f.link.send('LEFT');const staleCallback=callback;
+  f.link.disconnect();
+  const next=new EventEmitter();next.connected=true;next.end=()=>{};
+  next.publish=()=>{};next.subscribe=()=>{};
+  f.link.createClient=()=>next;
+  f.link.connect(config);
+  staleCallback(Error('old publish failed'));
+  assert.equal(f.link.client,next);assert.equal(f.errors.length,0);
+});

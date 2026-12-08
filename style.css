@@ -127,3 +127,10 @@ select { cursor: pointer; }
 .remember-connection input { width:20px; height:20px; min-height:20px; flex-shrink:0; margin:2px 0; accent-color:var(--mint); }
 .forget-connection { display:block; margin:18px auto 0; padding:8px; border:0; background:transparent; color:#a1b6c4; font-size:13px; text-decoration:underline; text-underline-offset:3px; }
 .forget-connection[hidden] { display:none; }
+
+/* Exhibition HUD: connection is a status, with a staff-only gesture. */
+.connection-state { display:inline-flex; align-items:center; justify-content:center; cursor:default; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+.connection-state:hover { background:#ffffff09; }
+.connection-state.connected:hover { background:#a0f3d81a; }
+.feet[hidden] { display:none; }
+#connectionDialog .reset-view { position:static; margin-top:18px; }
