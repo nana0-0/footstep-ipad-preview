@@ -1,6 +1,6 @@
 // This module contains no endpoint credentials. The user supplies them per session.
 export class HapticLink {
-  constructor({createClient,onState = ()=>{},onError = ()=>{},now = ()=>performance.now(),every = setInterval,cancel = clearInterval,makeRun = ()=>crypto.randomUUID().replaceAll('-','')}) {
+  constructor({createClient,onState = ()=>{},onError = ()=>{},now = ()=>performance.now(),every = (callback,delay)=>globalThis.setInterval(callback,delay),cancel = timer=>globalThis.clearInterval(timer),makeRun = ()=>crypto.randomUUID().replaceAll('-','')}) {
     Object.assign(this,{createClient,onState,onError,now,every,cancel,makeRun});
     this.client = null; this.ready = false; this.timer = null; this.pending = new Set();
   }
