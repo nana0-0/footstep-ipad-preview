@@ -8,23 +8,13 @@ wss://mqtt.s.ihavenojob.work/mqtt
 
 GitHub Pagesの画面： https://nana0-0.github.io/footstep-ipad-preview/
 
-## 2026年12月8日の確認結果
+## 2026年12月8日の再確認結果
 
-- ホスト名は `172.104.115.7` に解決し、443番ポートには到達しました。
-- 認証情報を使わないWebSocket接続とHTTPS接続の両方で、TLSハンドシェイク中にサーバーから `tlsv1 alert internal error` が返りました。
-- HTTPの `/mqtt` ルートの確認やMQTT認証より前で失敗しています。ユーザー名・パスワードやclientIDの検証にはまだ進めていません。
-- 原因が証明書か、ホスト名に対するTLS設定か、別のサーバー設定かは未確認です。
-- 以前の `ihavenojob.work:1883` 経由では、2026年12月7日にArduinoからSYNC返信を受信できています。新しいWSS接続先を経由したArduino返信は未確認です。
-
-管理者の方には、接続先のホスト名が `mqtt.s.ihavenojob.work` で正しいこと、その名前に対する443番のTLS設定・証明書が有効であることを確認してください。サーバーログにTLSエラーの詳細が出ている可能性があります。
-
-認証情報を使わずに再現する確認コマンド：
-
-```sh
-curl -Iv https://mqtt.s.ihavenojob.work/mqtt
-```
-
-証明書の検証を無効にして接続する必要はありません。TLS接続が成功した後、`/mqtt` がMQTTのWebSocket接続を受け付けることを確認します。ブラウザからの接続元Originは `https://nana0-0.github.io`、WebSocketのサブプロトコルは `mqtt` です。
+- 指定URLでTLSの証明書検証とWebSocketへのアップグレードが成功しました。
+- 当初の `tlsv1 alert internal error` は再確認では発生していません。
+- 確認時の接続元Originは `https://nana0-0.github.io`、WebSocketのサブプロトコルは `mqtt` です。
+- この再確認ではMQTT認証情報や振動指示を送信していません。MQTT認証と、このWSS経由でのArduino応答・振動確認はまだです。
+- 以前の `ihavenojob.work:1883` 経由では、2026年12月7日にArduinoからSYNC返信を受信できています。
 
 ## Web画面での接続
 
