@@ -13,7 +13,9 @@ GitHub Pagesの画面： https://nana0-0.github.io/footstep-ipad-preview/
 - 指定URLでTLSの証明書検証とWebSocketへのアップグレードが成功しました。
 - 当初の `tlsv1 alert internal error` は再確認では発生していません。
 - 確認時の接続元Originは `https://nana0-0.github.io`、WebSocketのサブプロトコルは `mqtt` です。
-- この再確認ではMQTT認証情報や振動指示を送信していません。MQTT認証と、このWSS経由でのArduino応答・振動確認はまだです。
+- ユーザーの許可を得て、既存のMQTT認証情報による認証と、このWSS接続先を経由したArduinoのSYNC返信を確認しました。
+- 公開ページと同じ `HapticLink` モジュールを使い、Originを `https://nana0-0.github.io` に指定したクライアントでも「接続済み」まで進むことを確認しました。
+- `START`・`LEFT`・`RIGHT` は送信していません。実際の振動と、画面表示から振動までの遅延は未確認です。
 - 以前の `ihavenojob.work:1883` 経由では、2026年12月7日にArduinoからSYNC返信を受信できています。
 
 ## Web画面での接続
