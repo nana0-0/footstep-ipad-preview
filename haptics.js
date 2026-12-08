@@ -23,7 +23,10 @@ export class HapticLink {
       this.onState('waiting'); this.lastReply = this.now();
       client.subscribe('footstep/latency/v1/reply',{qos:0},(error,granted)=>{
         if(this.client !== client) return;
-        if(error || granted?.some(item=>item.qos===128)) {this.fail(new Error('Arduino応答トピックを購読できません。'));return;}
+        if(error || granted?.some(item=>item.qos===128)) {
+          const detail=error?.message || 'サーバーが購読を拒否しました（SUBACK 128）';
+          this.fail(new Error(`Arduino応答トピックを購読できません：${detail}`));return;
+        }
         this.ping();
         this.timer = this.every(()=>{
           if(this.now() - this.lastReply > 8000) {this.fail(new Error('Arduinoから応答がありません。電源・Wi-Fi・接続先を確認してください。'));return;}
